@@ -1,0 +1,548 @@
+repeat task.wait() until game:IsLoaded()
+
+do
+    local TweenService = game:GetService("TweenService")
+    local CoreGui    = game:GetService("CoreGui")
+    local blur = Instance.new("BlurEffect")
+    blur.Size = 56
+    blur.Parent = game:GetService("Lighting")
+    local introGui = Instance.new("ScreenGui")
+    introGui.Name = "Nrhub.ggIntro"
+    introGui.ResetOnSpawn = false
+    introGui.IgnoreGuiInset = true
+    introGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+    introGui.Parent = CoreGui
+    local bg = Instance.new("Frame", introGui)
+    bg.Size = UDim2.new(1,0,1,0)
+    bg.BackgroundColor3 = Color3.fromRGB(0,0,0)
+    bg.BackgroundTransparency = 0.45
+    bg.BorderSizePixel = 0
+    local tag = Instance.new("TextLabel", introGui)
+    tag.Size = UDim2.new(0,420,0,90)
+    tag.Position = UDim2.new(0.5,-210,0.5,-52)
+    tag.BackgroundTransparency = 1
+    tag.Text = "Nrhub.gg"
+    tag.Font = Enum.Font.GothamBlack
+    tag.TextSize = 78
+    tag.TextColor3 = Color3.fromRGB(255,255,255)
+    tag.TextStrokeColor3 = Color3.fromRGB(0,0,0)
+    tag.TextStrokeTransparency = 0.3
+    tag.TextXAlignment = Enum.TextXAlignment.Center
+    tag.TextTransparency = 0
+    local sub = Instance.new("TextLabel", introGui)
+    sub.Size = UDim2.new(0,420,0,36)
+    sub.Position = UDim2.new(0.5,-210,0.5,44)
+    sub.BackgroundTransparency = 1
+    sub.Text = ""
+    sub.Font = Enum.Font.GothamBold
+    sub.TextSize = 32
+    sub.TextColor3 = Color3.fromRGB(200,200,200)
+    sub.TextStrokeColor3 = Color3.fromRGB(0,0,0)
+    sub.TextStrokeTransparency = 0.4
+    sub.TextXAlignment = Enum.TextXAlignment.Center
+    sub.TextTransparency = 0
+    local snd = Instance.new("Sound")
+    snd.SoundId = "rbxassetid://126107591945718"
+    snd.Volume = 0.85
+    snd.Looped = false
+    snd.RollOffMode = Enum.RollOffMode.InverseTapered
+    snd.RollOffMinDistance = 10000
+    snd.RollOffMaxDistance = 10000
+    snd.TimePosition = 34
+    snd.Parent = game:GetService("SoundService")
+    pcall(function() snd:Play() end)
+    local blinkActive = true
+    local visible = true
+    task.spawn(function()
+        while blinkActive do
+            task.wait(0.14)
+            visible = not visible
+            tag.TextTransparency = visible and 0 or 1
+            sub.TextTransparency = visible and 0 or 0.5
+        end
+    end)
+    task.wait(3.0)
+    blinkActive = false
+    local fi = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    TweenService:Create(tag, fi, {TextTransparency=1}):Play()
+    TweenService:Create(sub, fi, {TextTransparency=1}):Play()
+    TweenService:Create(bg,  fi, {BackgroundTransparency=1}):Play()
+    TweenService:Create(snd, TweenInfo.new(0.55), {Volume=0}):Play()
+    TweenService:Create(blur, fi, {Size=0}):Play()
+    task.wait(0.65)
+    pcall(function() snd:Stop(); snd:Destroy() end)
+    pcall(function() blur:Destroy() end)
+    pcall(function() introGui:Destroy() end)
+end
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local TweenService = game:GetService("TweenService")
+local Player = Players.LocalPlayer
+
+-- ========== WAYPOINTS AUTOPLAY ==========
+local leftWaypoints = {
+    Vector3.new(-476.85, -6.59, 94.91),
+    Vector3.new(-485.55, -4.53, 100.61),
+    Vector3.new(-475.60, -6.59, 92.80),
+    Vector3.new(-475.26, -6.57, 21.54),
+}
+local rightWaypoints = {
+    Vector3.new(-475.77, -6.57, 26.76),
+    Vector3.new(-485.85, -4.48, 20.13),
+    Vector3.new(-475.83, -6.59, 26.54),
+    Vector3.new(-476.17, -6.09, 97.73),
+}
+
+-- ========== CONFIG ==========
+local ConfigFileName = "SZG_DuelFuncinal_Config.json"
+local Values = { GoingSpeed = 55, StealSpeed = 29, InstaResetKey = "R", AntiBatKey = "G" }
+
+local function loadConfig()
+    if not readfile or not isfile then return end
+    pcall(function()
+        if isfile(ConfigFileName) then
+            local data = HttpService:JSONDecode(readfile(ConfigFileName))
+            Values.GoingSpeed = data.GoingSpeed or 55
+            Values.StealSpeed = data.StealSpeed or 29
+            Values.InstaResetKey = data.InstaResetKey or "R"
+            Values.AntiBatKey = data.AntiBatKey or "G"
+        end
+    end)
+end
+
+local function saveConfig()
+    if not writefile then return end
+    pcall(function()
+        writefile(ConfigFileName, HttpService:JSONEncode(Values))
+    end)
+end
+loadConfig()
+
+-- ========== INSTANT RESET ==========
+local function instaReset()
+    local char = Player.Character
+    if not char then return end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    root.CFrame = CFrame.new(root.Position.X, 15000, root.Position.Z)
+end
+
+-- ========== ANTI-BAT ==========
+local antiBatActive = false
+local antiBatConn = nil
+
+local function startAntiBat()
+    local char = Player.Character
+    if not char then return end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    if antiBatConn then antiBatConn:Disconnect() end
+    antiBatConn = RunService.Heartbeat:Connect(function()
+        if not root or not root.Parent then return end
+        local orig = root.Velocity
+        root.Velocity = Vector3.new(1000, root.Velocity.Y, 1000)
+        RunService.RenderStepped:Wait()
+        root.Velocity = orig
+    end)
+end
+
+local function stopAntiBat()
+    if antiBatConn then 
+        antiBatConn:Disconnect() 
+        antiBatConn = nil 
+    end
+end
+
+Player.CharacterAdded:Connect(function()
+    if antiBatActive then 
+        stopAntiBat() 
+        task.wait(0.2) 
+        startAntiBat() 
+    end
+end)
+
+-- ========== PROXY ==========
+local proxy = nil
+local function ensureProxy()
+    local char = Player.Character
+    if not char then return nil end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return nil end
+    if not proxy or proxy.Parent ~= char then
+        if proxy then proxy:Destroy() end
+        proxy = Instance.new("Part")
+        proxy.Name = "Atr_AutoPlayProxy"
+        proxy.Size = Vector3.new(1,1,1)
+        proxy.Transparency = 1
+        proxy.CanCollide = false
+        proxy.Massless = true
+        proxy.Parent = char
+        local weld = Instance.new("Weld")
+        weld.Part0 = hrp
+        weld.Part1 = proxy
+        weld.C0 = CFrame.new(0,0,0)
+        weld.Parent = proxy
+    end
+    return proxy
+end
+
+-- ========== MOVEMENT HELPER ==========
+local function moveTo(target, speed)
+    local hrp = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    local dir = (target - hrp.Position)
+    local moveDir = Vector3.new(dir.X, 0, dir.Z).Unit
+    local hum = Player.Character:FindFirstChildOfClass("Humanoid")
+    if hum then hum:Move(moveDir, false) end
+    if proxy then
+        local currentVel = proxy.AssemblyLinearVelocity
+        proxy.AssemblyLinearVelocity = Vector3.new(moveDir.X * speed, currentVel.Y, moveDir.Z * speed)
+    end
+end
+
+local function stopMoving()
+    if proxy then proxy.AssemblyLinearVelocity = Vector3.new(0,0,0) end
+    local hum = Player.Character and Player.Character:FindFirstChildOfClass("Humanoid")
+    if hum then hum:Move(Vector3.zero, false) end
+end
+
+-- ========== PATROL LOGIC (simple sequential) ==========
+local activeConnection = nil
+local activeWaypoints = nil
+local waypointIndex = 1
+local currentPhase = 1  -- 1-2 going speed, 3-4 steal speed
+
+local function startPatrol(waypoints)
+    if activeConnection then activeConnection:Disconnect() end
+    activeWaypoints = waypoints
+    waypointIndex = 1
+    currentPhase = 1
+    ensureProxy()
+    activeConnection = RunService.Stepped:Connect(function()
+        if not activeWaypoints then return end
+        local char = Player.Character
+        if not char then return end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        local target = activeWaypoints[waypointIndex]
+        if not target then return end
+        
+        local dist = (target - hrp.Position).Magnitude
+        local speed = (currentPhase <= 2) and Values.GoingSpeed or Values.StealSpeed
+        if dist < 2.5 then
+            waypointIndex = waypointIndex + 1
+            if waypointIndex > #activeWaypoints then
+                -- Finished route
+                activeConnection:Disconnect()
+                activeConnection = nil
+                activeWaypoints = nil
+                -- Turn off the button
+                if Enabled.AutoLeft then
+                    Enabled.AutoLeft = false
+                    if updateButtonUI then updateButtonUI() end
+                elseif Enabled.AutoRight then
+                    Enabled.AutoRight = false
+                    if updateButtonUI then updateButtonUI() end
+                end
+                stopMoving()
+                return
+            end
+            if waypointIndex == 3 then
+                currentPhase = 3  -- switch to steal speed
+            end
+        else
+            moveTo(target, speed)
+        end
+    end)
+end
+
+local function stopPatrol()
+    if activeConnection then activeConnection:Disconnect(); activeConnection = nil end
+    activeWaypoints = nil
+    waypointIndex = 1
+    stopMoving()
+end
+
+-- ========== UI ==========
+local Enabled = { AutoLeft = false, AutoRight = false }
+local isLocked = false
+local updateButtonUI = nil
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "DuelFuncinalUI"
+screenGui.ResetOnSpawn = false
+pcall(function()
+    if gethui then screenGui.Parent = gethui()
+    elseif syn and syn.protect_gui then syn.protect_gui(screenGui) screenGui.Parent = game:GetService("CoreGui")
+    else screenGui.Parent = Player:WaitForChild("PlayerGui") end
+end)
+
+local panel = Instance.new("Frame")
+panel.Size = UDim2.new(0, 140, 0, 209)
+panel.Position = UDim2.new(0.5, -70, 0.5, -104)
+panel.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+panel.BackgroundTransparency = 0
+panel.BorderSizePixel = 0
+panel.Parent = screenGui
+Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 6)
+Instance.new("UIStroke", panel).Color = Color3.fromRGB(80, 80, 90)
+panel.UIStroke.Thickness = 1.5
+
+local titleBar = Instance.new("Frame", panel)
+titleBar.Size = UDim2.new(1, 0, 0, 26)
+titleBar.BackgroundTransparency = 1
+
+local title = Instance.new("TextLabel", titleBar)
+title.Size = UDim2.new(0.65, 0, 1, 0)
+title.Position = UDim2.new(0, 6, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "Duel Funcinal v3"
+title.TextColor3 = Color3.fromRGB(220, 220, 230)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 10
+title.TextXAlignment = Enum.TextXAlignment.Left
+
+local discordSub = Instance.new("TextLabel", titleBar)
+discordSub.Size = UDim2.new(0.65, 0, 1, 0)
+discordSub.Position = UDim2.new(0, 6, 0, 12)
+discordSub.BackgroundTransparency = 1
+discordSub.Text = "Nrhub.gg"
+discordSub.TextColor3 = Color3.fromRGB(160, 160, 170)
+discordSub.Font = Enum.Font.Gotham
+discordSub.TextSize = 7
+
+local lockBtn = Instance.new("TextButton", titleBar)
+lockBtn.Size = UDim2.new(0, 20, 0, 20)
+lockBtn.Position = UDim2.new(1, -24, 0, 3)
+lockBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+lockBtn.Text = "🔓"
+lockBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+lockBtn.Font = Enum.Font.GothamBold
+lockBtn.TextSize = 12
+lockBtn.AutoButtonColor = false
+Instance.new("UICorner", lockBtn).CornerRadius = UDim.new(0, 4)
+
+local dragging = false
+local dragStart, startPos
+titleBar.InputBegan:Connect(function(input)
+    if isLocked then return end
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = panel.Position
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if not dragging or isLocked then return end
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        local delta = input.Position - dragStart
+        panel.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+titleBar.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+lockBtn.MouseButton1Click:Connect(function()
+    isLocked = not isLocked
+    lockBtn.Text = isLocked and "🔒" or "🔓"
+    lockBtn.BackgroundColor3 = isLocked and Color3.fromRGB(80, 80, 100) or Color3.fromRGB(45, 45, 55)
+end)
+
+local content = Instance.new("Frame", panel)
+content.Size = UDim2.new(1, -12, 1, -34)
+content.Position = UDim2.new(0, 6, 0, 30)
+content.BackgroundTransparency = 1
+
+local function makeSpeedRow(y, label, key)
+    local lbl = Instance.new("TextLabel", content)
+    lbl.Size = UDim2.new(0.55, 0, 0, 18)
+    lbl.Position = UDim2.new(0, 0, 0, y)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = label
+    lbl.TextColor3 = Color3.fromRGB(200, 200, 210)
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 9
+    local box = Instance.new("TextBox", content)
+    box.Size = UDim2.new(0.35, 0, 0, 18)
+    box.Position = UDim2.new(0.65, 0, 0, y)
+    box.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+    box.Text = tostring(Values[key])
+    box.TextColor3 = Color3.fromRGB(255, 255, 255)
+    box.Font = Enum.Font.GothamBold
+    box.TextSize = 9
+    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 3)
+    box.FocusLost:Connect(function()
+        local n = tonumber(box.Text)
+        if n then
+            n = math.clamp(n, 10, 200)
+            Values[key] = n
+            box.Text = tostring(n)
+            saveConfig()
+        else
+            box.Text = tostring(Values[key])
+        end
+    end)
+end
+
+makeSpeedRow(0, "Going Spd", "GoingSpeed")
+makeSpeedRow(19, "Steal Spd", "StealSpeed")
+
+local leftBtn = Instance.new("TextButton", content)
+leftBtn.Size = UDim2.new(1, 0, 0, 22)
+leftBtn.Position = UDim2.new(0, 0, 0, 40)
+leftBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+leftBtn.Text = "AUTO LEFT: OFF"
+leftBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+leftBtn.Font = Enum.Font.GothamBold
+leftBtn.TextSize = 10
+Instance.new("UICorner", leftBtn).CornerRadius = UDim.new(0, 4)
+
+local rightBtn = Instance.new("TextButton", content)
+rightBtn.Size = UDim2.new(1, 0, 0, 22)
+rightBtn.Position = UDim2.new(0, 0, 0, 65)
+rightBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+rightBtn.Text = "AUTO RIGHT: OFF"
+rightBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+rightBtn.Font = Enum.Font.GothamBold
+rightBtn.TextSize = 10
+Instance.new("UICorner", rightBtn).CornerRadius = UDim.new(0, 4)
+
+local antiBatBtn = Instance.new("TextButton", content)
+antiBatBtn.Size = UDim2.new(1, 0, 0, 22)
+antiBatBtn.Position = UDim2.new(0, 0, 0, 90)
+antiBatBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+antiBatBtn.Text = "ANTI-BAT: OFF"
+antiBatBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+antiBatBtn.Font = Enum.Font.GothamBold
+antiBatBtn.TextSize = 10
+Instance.new("UICorner", antiBatBtn).CornerRadius = UDim.new(0, 4)
+
+local resetBtn = Instance.new("TextButton", content)
+resetBtn.Size = UDim2.new(1, 0, 0, 22)
+resetBtn.Position = UDim2.new(0, 0, 0, 135)
+resetBtn.BackgroundColor3 = Color3.fromRGB(100, 45, 45)
+resetBtn.Text = "INSTA RESET"
+resetBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
+resetBtn.Font = Enum.Font.GothamBold
+resetBtn.TextSize = 10
+Instance.new("UICorner", resetBtn).CornerRadius = UDim.new(0, 4)
+
+updateButtonUI = function()
+    leftBtn.BackgroundColor3 = Enabled.AutoLeft and Color3.fromRGB(80, 80, 100) or Color3.fromRGB(45, 45, 55)
+    leftBtn.Text = Enabled.AutoLeft and "AUTO LEFT: ON" or "AUTO LEFT: OFF"
+    rightBtn.BackgroundColor3 = Enabled.AutoRight and Color3.fromRGB(80, 80, 100) or Color3.fromRGB(45, 45, 55)
+    rightBtn.Text = Enabled.AutoRight and "AUTO RIGHT: ON" or "AUTO RIGHT: OFF"
+    antiBatBtn.BackgroundColor3 = antiBatActive and Color3.fromRGB(100, 80, 45) or Color3.fromRGB(45, 45, 55)
+    antiBatBtn.TextColor3 = antiBatActive and Color3.fromRGB(255, 200, 100) or Color3.fromRGB(255, 255, 255)
+    antiBatBtn.Text = antiBatActive and "ANTI-BAT: ON" or "ANTI-BAT: OFF"
+end
+
+leftBtn.MouseButton1Click:Connect(function()
+    if Enabled.AutoLeft then
+        stopPatrol()
+        Enabled.AutoLeft = false
+        updateButtonUI()
+    else
+        stopPatrol()
+        Enabled.AutoRight = false
+        Enabled.AutoLeft = true
+        updateButtonUI()
+        startPatrol(leftWaypoints)
+    end
+end)
+
+rightBtn.MouseButton1Click:Connect(function()
+    if Enabled.AutoRight then
+        stopPatrol()
+        Enabled.AutoRight = false
+        updateButtonUI()
+    else
+        stopPatrol()
+        Enabled.AutoLeft = false
+        Enabled.AutoRight = true
+        updateButtonUI()
+        startPatrol(rightWaypoints)
+    end
+end)
+
+antiBatBtn.MouseButton1Click:Connect(function()
+    antiBatActive = not antiBatActive
+    updateButtonUI()
+    if antiBatActive then startAntiBat() else stopAntiBat() end
+end)
+
+resetBtn.MouseButton1Click:Connect(function()
+    instaReset()
+end)
+
+updateButtonUI()
+
+-- ========== KEYBINDS ==========
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    
+    if input.KeyCode == Enum.KeyCode.Z then
+        if Enabled.AutoLeft then
+            stopPatrol()
+            Enabled.AutoLeft = false
+            updateButtonUI()
+        else
+            stopPatrol()
+            Enabled.AutoRight = false
+            Enabled.AutoLeft = true
+            updateButtonUI()
+            startPatrol(leftWaypoints)
+        end
+    elseif input.KeyCode == Enum.KeyCode.X then
+        if Enabled.AutoRight then
+            stopPatrol()
+            Enabled.AutoRight = false
+            updateButtonUI()
+        else
+            stopPatrol()
+            Enabled.AutoLeft = false
+            Enabled.AutoRight = true
+            updateButtonUI()
+            startPatrol(rightWaypoints)
+        end
+    elseif input.KeyCode == Enum.KeyCode.G then
+        antiBatActive = not antiBatActive
+        updateButtonUI()
+        if antiBatActive then startAntiBat() else stopAntiBat() end
+    elseif input.KeyCode == Enum.KeyCode.R then
+        instaReset()
+    end
+end)
+
+-- Auto-anti drop
+RunService.Stepped:Connect(function()
+    local c = Player.Character
+    if c then
+        local hrp = c:FindFirstChild("HumanoidRootPart")
+        if hrp and hrp.Position.Y < -10 then
+            hrp.Position = Vector3.new(hrp.Position.X, -6.5, hrp.Position.Z)
+        end
+    end
+end)
+
+Player.CharacterAdded:Connect(function()
+    task.wait(0.8)
+    if Enabled.AutoLeft then
+        stopPatrol()
+        startPatrol(leftWaypoints)
+    elseif Enabled.AutoRight then
+        stopPatrol()
+        startPatrol(rightWaypoints)
+    end
+end)
+
+print("✅ Duel Funcinal v3 + Autoplay + Instant Reset + Anti-Bat")
+print("📌 KEYBINDS:")
+print("   Z = AUTO LEFT | X = AUTO RIGHT")
+print("   G = ANTI-BAT | R = INSTANT RESET")
+print("⚙️ Going Speed: " .. Values.GoingSpeed .. " | Steal Speed: " .. Values.StealSpeed)
